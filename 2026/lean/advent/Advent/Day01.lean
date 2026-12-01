@@ -11,9 +11,9 @@ abbrev ContainerMap := HashMap Nat Nat
 abbrev Comp := Nat × Nat → Nat × Nat → Bool
 
 def CompareList (α : Type) (_ : α -> α -> Bool) : Type := List α
-abbrev MaxList : Type := CompareList (Nat × Nat) (λ a b => a.2 ≥ b.2)
-abbrev MinList : Type := CompareList (Nat × Nat) (λ a b => a.2 ≤ b.2)
 abbrev CompList (f : Comp) : Type := CompareList (Nat × Nat) f
+abbrev MaxList : Type := CompList (λ a b => a.2 ≥ b.2)
+abbrev MinList : Type := CompList (λ a b => a.2 ≤ b.2)
 
 def buildList {f : Comp} (nums : List Nat) : CompList f :=
   nums.foldl (λ res num => res.insert num (res.getD num 0 + 1)) ({} : ContainerMap)
