@@ -8,28 +8,31 @@ def input_sample : String := include_str "../../../input/day01_sample"
 namespace Day01
 
 abbrev ContainerMap := HashMap Nat Nat
+abbrev Comp := Nat × Nat → Nat × Nat → Bool
 
-def buildMap (nums : List Nat) : HashMap Nat Nat :=
-  nums.foldl (λ res num => res.insert num (res.getD num 0 + 1)) {}
+def CompareList (α : Type) (_ : α -> α -> Bool) : Type := List α
+abbrev MaxList : Type := CompareList (Nat × Nat) (λ a b => a.2 ≥ b.2)
+abbrev MinList : Type := CompareList (Nat × Nat) (λ a b => a.2 ≤ b.2)
+abbrev CompList (f : Comp) : Type := CompareList (Nat × Nat) f
 
-def parse (input : String) : ContainerMap :=
-  buildMap (input.splitOn "\n" |>.filterMap (·.trimAscii.toNat?))
+def buildList {f : Comp} (nums : List Nat) : CompList f :=
+  nums.foldl (λ res num => res.insert num (res.getD num 0 + 1)) ({} : ContainerMap)
+    |>.toList.mergeSort f
 
-def solve (f : Nat × Nat -> Nat × Nat -> Bool) (nums : ContainerMap) : Nat :=
-  nums |>.toList.mergeSort (f ·) |>.take 3 |>.foldl (· * ·.1) 1
+def parse {f : Comp} (input : String) : CompList f :=
+  buildList (input.splitOn "\n" |>.filterMap (·.trimAscii.toNat?))
 
-def part1 (nums : ContainerMap) : Nat :=
-  solve (·.2 ≥ ·.2) nums
+def solve {f : Comp} (nums : CompList f) : Nat :=
+  nums.take 3 |>.foldl (· * ·.1) 1
 
-def part2 (nums : ContainerMap) : Nat :=
-  solve (·.2 ≤ ·.2) nums
+def part1 (nums : MaxList) : Nat := solve nums
+def part2 (nums : MinList) : Nat := solve nums
 
 end Day01
 
 def main : IO Unit := do
-  let nums := Day01.parse input
-  IO.println s!"{Day01.part1 nums}"
-  IO.println s!"{Day01.part2 nums}"
+  IO.println s!"{Day01.part1 (Day01.parse input)}"
+  IO.println s!"{Day01.part2 (Day01.parse input)}"
 
 #guard Day01.part1 (Day01.parse input_sample) == 186276
 #guard Day01.part2 (Day01.parse input_sample) == 193050
