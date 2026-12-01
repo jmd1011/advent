@@ -8,8 +8,3 @@ name = "Advent"
 [[lean_exe]]
 name = "advent"
 root = "Main"
-
-[[require]]
-name = "batteries"
-scope = "leanprover-community"
-rev = "v4.36.0"
