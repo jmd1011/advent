@@ -43,15 +43,14 @@ def pred (n : Nat) : Nat :=
 
 #eval pred 5
 
-structure Point1 (T : Type) where
-  x : T
-  y : T
-
+structure Point1 (α : Type) where
+  x : α
+  y : α
 #check Point1.mk 1 2
 
 def primesUnder10 : List Nat := [2, 3, 5, 7]
 
-def length {T : Type} (xs : List T) : Nat :=
+def length {α : Type} (xs : List α) : Nat :=
   match xs with
   | [] => 0
   | _ :: ys => 1 + length ys
@@ -63,3 +62,9 @@ def length {T : Type} (xs : List T) : Nat :=
 def fives : Prod String Int := { fst := "five", snd := 5 }
 
 def test : String × Int := { fst := "1", snd := 3 }
+
+theorem and_commutative (p q : Prop) : p ∧ q → q ∧ p :=
+  fun hpq : p ∧ q =>
+  have hp : p := And.left hpq
+  have hq : q := And.right hpq
+  show q ∧ p from And.intro hq hp

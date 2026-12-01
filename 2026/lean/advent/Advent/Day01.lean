@@ -10,7 +10,7 @@ namespace Day01
 abbrev ContainerMap := HashMap Nat Nat
 
 def buildMap (nums : List Nat) : HashMap Nat Nat :=
-  nums.foldl (fun res num => res.insert num (res.getD num 0 + 1)) {}
+  nums.foldl (λ res num => res.insert num (res.getD num 0 + 1)) {}
 
 def parse (input : String) : ContainerMap :=
   buildMap (input.splitOn "\n" |>.filterMap (·.trimAscii.toNat?))
