@@ -28,7 +28,7 @@ def solve (steps : List Nat) : Nat :=
     (0, 0)
   |>.2
 
-def part1 (steps : List Nat) : Nat := solve steps
+def part1 := solve
 
 def part2 (steps : List Nat) : Nat :=
   solve (
