@@ -13,8 +13,8 @@ def indices : Std.HashMap Char Nat := {
   ('v', 5)
 }
 
-def parse (input : String) : List Char :=
-  input.trimAscii.toString.toList
+def parse (input : String) : List Nat :=
+  input.toList.filterMap (indices[·]?)
 
 def calcHops (cur target: Nat) : Nat :=
   if target ≤ cur then
@@ -22,18 +22,18 @@ def calcHops (cur target: Nat) : Nat :=
   else
     target - cur
 
-def solve (steps : List Char) : Nat :=
+def solve (steps : List Nat) : Nat :=
   steps.foldl
-    (λ (cur, acc) step => (step, acc + (calcHops indices[cur]! indices[step]!)))
-    ('r', 0)
+    (λ (cur, acc) step => (step, acc + (calcHops cur step)))
+    (0, 0)
   |>.2
 
-def part1 (steps : List Char) : Nat := solve steps
+def part1 (steps : List Nat) : Nat := solve steps
 
-def part2 (steps : List Char) : Nat :=
+def part2 (steps : List Nat) : Nat :=
   solve (
-    steps.mergeSort (λ c c' => indices[c]! ≤ indices[c']!)
-    |>.partition (· = 'r')
+    steps.mergeSort
+    |>.partition (· = 0)
     |> λ (rs, others) => rs ++ others.reverse)
 
 end Day02
