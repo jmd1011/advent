@@ -26,7 +26,7 @@ def isValid (pattern target : Seq) (pos : Fin pattern.length) : Bool :=
     else
       t == pattern[pos] && isValid pattern ts (pos + 1)
 
-partial def doWork (target : Seq) (pos : Nat) : Nat :=
+def doWork (target : Seq) (pos : Nat) : Nat :=
   if pos ≥ target.length then
     target.length
   else
