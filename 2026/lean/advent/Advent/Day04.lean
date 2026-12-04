@@ -27,19 +27,23 @@ def isValid (pattern target : Seq) (pos : Fin pattern.length) : Bool :=
     else
       t == pattern[pos] && isValid pattern ts (pos + 1)
 
-def period (target : Seq) : Nat :=
-  (List.range' 1 target.length).find? (λ k =>
-    -- Need this to satisfy `Fin`'s constructor.
-    if h : 0 < (target.take k).length
-    then isValid (target.take k) target ⟨0, h⟩
-    else false)
-  |>.getD target.length
+partial def doWork (target : Seq) (pos : Nat) : Nat :=
+  if pos ≥ target.length then
+    target.length
+  else
+    if h : 0 < (target.take pos).length then
+      if isValid (target.take pos) target ⟨0, h⟩ then
+        pos
+      else
+        doWork target (pos + 1)
+    else
+      0
 
 def part1 (seqs : List Seq) : Nat :=
-  seqs.map period |>.sum
+  seqs.map (doWork · 1) |>.sum
 
 def part2 (seqs : List Seq) : Nat :=
-  period seqs.flatten
+  doWork seqs.flatten 1
 
 end Day04
 
