@@ -13,7 +13,6 @@ abbrev Seq : Type := List Char
 def parse (input : String) : List Seq :=
   input.splitOn "\n" |>.map (·.trimAscii.toString) |>.map (·.toList)
 
-
 -- Fin gives you free modular arithmetic!
 def isValid (pattern target : Seq) (pos : Fin pattern.length) : Bool :=
   have : NeZero pattern.length := ⟨Nat.ne_of_gt pos.pos⟩
