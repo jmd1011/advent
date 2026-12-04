@@ -14,6 +14,7 @@ def parse (input : String) : List Seq :=
   input.splitOn "\n" |>.map (·.trimAscii.toString) |>.map (·.toList)
 
 
+-- Fin gives you free modular arithmetic!
 def isValid (pattern target : Seq) (pos : Fin pattern.length) : Bool :=
   have : NeZero pattern.length := ⟨Nat.ne_of_gt pos.pos⟩
 
@@ -26,27 +27,25 @@ def isValid (pattern target : Seq) (pos : Fin pattern.length) : Bool :=
     else
       t == pattern[pos] && isValid pattern ts (pos + 1)
 
-partial def doWork (pattern target : Seq) (pos : Fin target.length) : Nat :=
-  have : NeZero target.length := ⟨Nat.ne_of_gt pos.pos⟩
-  if pattern.length == target.length then
-    pattern.length
-  else
-    let t := target[pos]
-    if isValid (t :: pattern.reverse).reverse target ⟨0, by simp⟩ then
-      pattern.length + 1
-    else
-      doWork (t :: pattern.reverse).reverse target (pos + 1)
+def period (target : Seq) : Nat :=
+  (List.range' 1 target.length).find? (λ k =>
+    -- Need this to satisfy `Fin`'s constructor.
+    if h : 0 < (target.take k).length
+    then isValid (target.take k) target ⟨0, h⟩
+    else false)
+  |>.getD target.length
 
 def part1 (seqs : List Seq) : Nat :=
-  seqs.map (λ s => if h : 0 < s.length then doWork [] s ⟨0, h⟩ else 0) |>.sum
+  seqs.map period |>.sum
 
 def part2 (seqs : List Seq) : Nat :=
-  part1 [seqs.foldl (· ++ ·) []]
+  period seqs.flatten
 
 end Day04
 
 def main : IO Unit := do
-  IO.println s!""
+  IO.println s!"{Day04.part1 (Day04.parse input)}"
+  IO.println s!"{Day04.part2 (Day04.parse input)}"
 
 #guard Day04.part1 (Day04.parse "rgbrgbrgbr") == 3
 #guard Day04.part1 (Day04.parse "?rv") == 2
@@ -60,5 +59,3 @@ def main : IO Unit := do
 
 #guard Day04.part2 (Day04.parse input_sample2) == 16
 #guard Day04.part2 (Day04.parse input) == 1589
-
-
