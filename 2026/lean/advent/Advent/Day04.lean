@@ -26,7 +26,7 @@ def isValid (pattern target : Seq) (pos : Fin pattern.length) : Bool :=
     else
       t == pattern[pos] && isValid pattern ts (pos + 1)
 
-def doWork (target : Seq) (pos : Nat) : Nat :=
+def findShortestSubseq (target : Seq) (pos : Nat) : Nat :=
   if pos ≥ target.length then
     target.length
   else
@@ -34,15 +34,15 @@ def doWork (target : Seq) (pos : Nat) : Nat :=
       if isValid (target.take pos) target ⟨0, h⟩ then
         pos
       else
-        doWork target (pos + 1)
+        findShortestSubseq target (pos + 1)
     else
       0
 
 def part1 (seqs : List Seq) : Nat :=
-  seqs.map (doWork · 1) |>.sum
+  seqs.map (findShortestSubseq · 1) |>.sum
 
 def part2 (seqs : List Seq) : Nat :=
-  doWork seqs.flatten 1
+  findShortestSubseq seqs.flatten 1
 
 end Day04
 
