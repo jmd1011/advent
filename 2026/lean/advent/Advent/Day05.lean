@@ -23,9 +23,6 @@ instance : ToString Button where
     | .oct => s!"oct"
     | .bksp => "bksp"
 
-def log8 (n : Nat) : Nat :=
-  Nat.log2 n / 3
-
 def calcOctal (n : Nat) : Nat :=
   String.ofList (Nat.toDigits 8 n)|>.toNat!
 
