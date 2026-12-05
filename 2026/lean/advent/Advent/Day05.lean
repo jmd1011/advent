@@ -30,7 +30,7 @@ def pushButton (b : Button) (cur : Nat) :=
   match b with
   | .arrow n m => (s!"{cur}".replace (s!"{n}".take 1) s!"{m}").toNat!
   | .div n => cur / n
-  | .num n => if cur == 0 then n else s!"{cur}{n}".toNat!
+  | .num n => if cur == 0 then n else cur * 10 + n
   | .mul n => cur * n
   | .oct => calcOctal cur
   | .bksp => cur / 10
