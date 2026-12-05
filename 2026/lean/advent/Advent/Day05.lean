@@ -28,9 +28,9 @@ def calcOctal (n : Nat) : Nat :=
 
 def pushButton (b : Button) (cur : Nat) :=
   match b with
-  | .arrow n m => (s!"{cur}".replace (s!"{n}".take 1) s!"{m}").toNat!
+  | .arrow n m => (s!"{cur}".replace s!"{n}" s!"{m}").toNat!
   | .div n => cur / n
-  | .num n => if cur == 0 then n else cur * 10 + n
+  | .num n => cur * 10 + n
   | .mul n => cur * n
   | .oct => calcOctal cur
   | .bksp => cur / 10
@@ -44,8 +44,8 @@ def parseButton (s : String) : Option Button :=
   | '/' :: n :: [] => some (.div (charToNat n))
   | n :: [] => some (.num (charToNat n))
   | '*' :: n :: [] => some (.mul (charToNat n))
-  | 'o' :: 'c' :: 't' :: [] => some .oct
-  | 'b' :: 'k' :: 's' :: 'p' :: [] => some (.bksp)
+  | ['o', 'c', 't'] => some .oct
+  | ['b', 'k', 's', 'p'] => some (.bksp)
   | _ => none
 
 def dropBrackets (s : String) : Option String := do
