@@ -12,22 +12,22 @@ structure Point where
 deriving Repr, Inhabited, BEq, Hashable
 
 instance : Add Point where
-  add p q := { x := p.x + q.x, y := p.y + q.y }
+  add p q := ⟨p.x + q.x, p.y + q.y⟩
 
 instance : Sub Point where
-  sub p q := { x := p.x - q.x, y := p.y - q.y }
+  sub p q := ⟨p.x - q.x, p.y - q.y⟩
 
 instance : Neg Point where
-  neg p := { x := -p.x, y := -p.y }
+  neg p := ⟨-p.x, -p.y⟩
 
 instance : ToString Point where
   toString p := s!"{p.x},{p.y}"
 
 def Point.mid (p q : Point) : Point :=
-  { x := (p.x + q.x) / 2, y := (p.y + q.y) / 2 }
+  ⟨(p.x + q.x) / 2, (p.y + q.y) / 2⟩
 
 def Point.scale (p : Point) (r : Rat) : Point :=
-  { x := p.x * r, y := p.y * r }
+  ⟨p.x * r, p.y * r⟩
 
 inductive Instr where
 | at (p : Point)
@@ -55,7 +55,7 @@ def parseRat (s : String) : Rat :=
 
 def parsePoint (coords : String) : Option Point :=
   match coords.splitOn "," with
-  | [x, y] => Point.mk (parseRat x) (parseRat y)
+  | [x, y] => some ⟨parseRat x, parseRat y⟩
   | _ => none
 
 def parseInstr (line : String) : Option (String × Instr) :=
@@ -97,10 +97,10 @@ def eliminate (equation : Equation) (solvedTerm : String) (solvedEquation : Equa
   match equation.terms[solvedTerm]? with
   | none => equation
   | some coefficient =>
-    ⟨
-      addMul equation.terms (-coefficient) solvedEquation.terms,
-      equation.const - solvedEquation.const.scale coefficient
-    ⟩
+    {
+      terms := addMul equation.terms (-coefficient) solvedEquation.terms,
+      const := equation.const - solvedEquation.const.scale coefficient
+    }
 
 def solve (equations : List Equation) : Solved :=
   equations.foldl (λ solved eq =>
@@ -109,7 +109,7 @@ def solve (equations : List Equation) : Solved :=
     | [] => solved
     | (toSolve, coefficient) :: _ =>
      let solvedEq :=
-       ⟨eq'.terms.map (λ _ c => c / coefficient), eq'.const.scale (1 / coefficient)⟩
+       { terms := eq'.terms.map (λ _ c => c / coefficient), const := eq'.const.scale (1 / coefficient)}
      (solved.map λ _ other => eliminate other toSolve solvedEq).insert toSolve solvedEq
    ) {}
 
