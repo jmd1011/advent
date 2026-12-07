@@ -20,17 +20,11 @@ instance : Sub Point where
 instance : Neg Point where
   neg p := { x := -p.x, y := -p.y }
 
-instance : Mul Point where
-  mul p q := { x := p.x * q.x, y := p.y * q.y }
-
 instance : ToString Point where
   toString p := s!"{p.x},{p.y}"
 
 def Point.mid (p q : Point) : Point :=
   { x := (p.x + q.x) / 2, y := (p.y + q.y) / 2 }
-
-def Point.unmid (p q : Point) : Point :=
-  { x := 2 * p.x - q.x, y := 2 * p.y - q.y }
 
 def Point.scale (p : Point) (r : Rat) : Point :=
   { x := p.x * r, y := p.y * r }
@@ -70,19 +64,6 @@ partial def doInstr (i : Instr) (instrMap : InstrMap) : Option Point := do
     let res ← p'.mid p''
     some res
 
-def doInstr' (i : Instr) (map : Map) : Option Point := do
-  match i with
-  | .at p => some p
-  | .from p i =>
-    let base ← map[i]?
-    let res ← base + p
-    some res
-  | .between i' i'' =>
-    let p' ← map[i']?
-    let p'' ← map[i'']?
-    let res ← p'.mid p''
-    some res
-
 def parseRat (s : String) : Rat :=
   -- They're all `Int`s but I need `Rat`s
   (s.dropPrefix? "+" |>.map (·.toString) |>.getD s).toInt!
@@ -104,94 +85,6 @@ def parse (input : String) : InstrMap :=
 
 def parse2 (input : String) : InstrQueue :=
   input.splitOn "\n" |>.filterMap parseInstr
-
-partial def step (target : String) (queue : InstrQueue) (map : Map) : Map :=
-  if target ∈ map then
-    map
-  else
-
-  match queue with
-  | [] => map
-  | (name, instr) :: rest =>
-    -- Try to handle (name, instr) if possible. If not, stick it back in the
-    -- queue. If the instruction depends on an instruction which we can't
-    -- resolve, insert an inverse instruction where possible.
-
-    -- For example, if P is between Q and R but we don't know what Q is, put a
-    -- new instruction in saying that Q is `unmid P R`.
-    match instr with
-    | .at p =>
-      step target rest (map.insert name p)
-    | .from p i =>
-      if name ∈ map && i ∈ map then
-        -- We've already resolved this, can ignore it.
-        step target rest map
-      else if i ∈ map then
-        -- i is already in there, just compute as usual.
-        let res := map[i]! + p
-        step target rest (map.insert name res)
-      else if name ∈ map then
-        -- name has already been computed, so we can compute i by subtracting
-        -- `p` from `map[name]`.
-        let nameP := map[name]!
-        let res := nameP - p
-        step target rest (map.insert i res)
-      else
-        -- We don't have enough information yet, throw this at the end of the
-        -- queue AND throw in the inverse.
-        -- We should probably make sure we don't hit a fixed point...but I'll
-        -- deal with that later.
-        step target (rest ++ [(name, instr)]) map
-    | .between i' i'' => Id.run do
-      if i' == target then
-        dbg_trace s!"HEY WE'RE LOOKING AT IT: {name} is {repr instr}"
-        dbg_trace s!"queue size: {queue.length}, rest.head = {repr rest.head!}"
-        dbg_trace s!"map: {repr map}"
-
-      if name ∈ map then
-        if i' ∈ map && i'' ∈ map then
-          -- All of them have been computed, ignore.
-          step target rest map
-        else if i' ∈ map then
-          -- We know name and i', so we can calculate i'' using name[map].`unmid`.
-          let p := map[name]!
-          let p' := map[i']!
-          let p'' := p.unmid p'
-          step target rest (map.insert i'' p'')
-        else if i'' ∈ map then
-          -- We know name and i'', so we can calculate i' using name[map].`unmid`.
-          let p := map[name]!
-          let p'' := map[i'']!
-          let p' := p.unmid p''
-          step target rest (map.insert i' p')
-        else
-          -- We know name but nothing else. We can set up `unmid`s here and then
-          -- process the rest of the queue.
-          -- let p' := Instr.unmid name i'
-          -- let p'' := Instr.unmid name i''
-          -- step target (rest ++ [(i', p'), (i'', p'')]) map
-
-          -- Changed my mind, let's try it without unmid. In that case, we just
-          -- try to handle this later.
-          step target (rest ++ [(name, instr)]) map
-      else if i' ∈ map && i'' ∈ map then
-        -- Compute name as normal
-        let p' := map[i']!
-        let p'' := map[i'']!
-        let p := p'.mid p''
-        step target rest (map.insert name p)
-      -- else if i' ∈ map then
-      --   -- We only know i'. We can create an unmid here but is it useful? I
-      --   -- don't think so, but I'll come back to this.
-      --   -- TODO
-      --   step target rest (map.insert name p)
-      -- else if i'' ∈ map then
-      --   -- Again,
-      else
-        -- We don't know enough, throw this at the end...but maybe we should
-        -- also build an unmid?
-        step target (rest ++ [(name, instr)]) map
-    -- | .unmid _ _ => sorry
 
 abbrev InstrSet : Type := Std.HashSet (String × Instr)
 
@@ -222,24 +115,6 @@ partial def buildCommunity (queue : List String)
     let seen'' := seen'.insertMany allNewTargets
 
     buildCommunity (rest ++ allNewTargets) instrQueue nRes seen''
-
-partial def step' (queue : InstrQueue) (m : Map) : InstrQueue × Map :=
-  match queue with
-  | [] => (queue, m)
-  | instrs =>
-    instrs.foldl (λ (unresolved, m) (name, instr) =>
-      match doInstr' instr m with
-      | some p => (unresolved, m.insert name p)
-      | none => ((name, instr) :: unresolved, m)
-    ) ([], m)
-
-partial def runStep' (queue : InstrQueue) (m : Map) : InstrQueue × Map :=
-  let (queue', map') := step' queue m
-
-  if queue'.length == queue.length then
-    (queue, m)
-  else
-    runStep' queue' map'
 
 def part1 (instrMap : InstrMap) : String :=
   match doInstr instrMap["SHOVEL"]! instrMap with
