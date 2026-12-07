@@ -56,9 +56,9 @@ def parseRat (s : String) : Rat :=
   (s.dropPrefix? "+" |>.map (·.toString) |>.getD s).toInt!
 
 def parsePoint (coords : String) : Option Point :=
- match coords.splitOn "," with
- | [x, y] => Point.mk (parseRat x) (parseRat y)
- | _ => none
+  match coords.splitOn "," with
+  | [x, y] => Point.mk (parseRat x) (parseRat y)
+  | _ => none
 
 def parseInstr (line : String) : Option (String × Instr) :=
   match line.splitOn " " with
