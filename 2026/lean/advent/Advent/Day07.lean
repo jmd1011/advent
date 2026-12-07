@@ -43,13 +43,11 @@ partial def doInstr (i : Instr) (instrMap : InstrMap) : Option Point := do
   | .at p => some p
   | .from p i =>
     let base ← doInstr (← instrMap[i]?) instrMap
-    let res ← base + p
-    some res
+    return base + p
   | .between i' i'' =>
     let p' ← doInstr (← instrMap[i']?) instrMap
     let p'' ← doInstr (← instrMap[i'']?) instrMap
-    let res ← p'.mid p''
-    some res
+    return p'.mid p''
 
 def parseRat (s : String) : Rat :=
   -- They're all `Int`s but I need `Rat`s
@@ -89,22 +87,20 @@ def addMul (a : Terms) (k : Rat) (b : Terms) : Terms :=
     let c := acc.getD name 0 + k * coefficient
     if c == 0 then acc.erase name else acc.insert name c) a
 
-def buildEquations (instrQueue : InstrQueue) : List Equation :=
-  instrQueue.map λ (name, instr) =>
-    match instr with
-    | .at p => Equation.mk (Std.HashMap.ofList [(name, 1)]) p
-    | .from p i => Equation.mk (Std.HashMap.ofList [(name, 1), (i, -1)]) p
-    | .between i' i'' => Equation.mk (Std.HashMap.ofList [(name, 2), (i', -1), (i'', -1)]) (Point.mk 0 0)
+def toEquation : String × Instr → Equation
+  | (name, .at p) => ⟨.ofList [(name, 1)], p⟩
+  | (name, .from p i) => ⟨.ofList [(name, 1), (i, -1)], p⟩
+  | (name, .between i' i'') => ⟨.ofList [(name, 2), (i', -1), (i'', -1)], ⟨0, 0⟩⟩
 
 -- Eliminate all instances of `solvedTerm` in `equation`.
 def eliminate (equation : Equation) (solvedTerm : String) (solvedEquation : Equation) : Equation :=
   match equation.terms[solvedTerm]? with
   | none => equation
   | some coefficient =>
-    {
-      terms := addMul equation.terms (-coefficient) solvedEquation.terms,
-      const := equation.const - solvedEquation.const.scale coefficient
-    }
+    ⟨
+      addMul equation.terms (-coefficient) solvedEquation.terms,
+      equation.const - solvedEquation.const.scale coefficient
+    ⟩
 
 def solve (equations : List Equation) : Solved :=
   equations.foldl (λ solved eq =>
@@ -113,12 +109,12 @@ def solve (equations : List Equation) : Solved :=
     | [] => solved
     | (toSolve, coefficient) :: _ =>
      let solvedEq :=
-       { terms := eq'.terms.map (λ _ c => c / coefficient), const := eq'.const.scale (1 / coefficient) }
+       ⟨eq'.terms.map (λ _ c => c / coefficient), eq'.const.scale (1 / coefficient)⟩
      (solved.map λ _ other => eliminate other toSolve solvedEq).insert toSolve solvedEq
    ) {}
 
 def part2 (instrQueue : InstrQueue) : String :=
-  let equations := buildEquations instrQueue
+  let equations := instrQueue.map toEquation
   let res := solve equations
   toString res["X"]!.const
 
