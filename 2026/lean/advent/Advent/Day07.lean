@@ -67,10 +67,7 @@ def parseInstr (line : String) : Option (String × Instr) :=
   | [name, "is", "between", ref, "and", ref'] => some (name, .between ref ref')
   | _ => none
 
-def parse (input : String) : InstrMap :=
-  Std.HashMap.ofList (input.splitOn "\n" |>.filterMap parseInstr)
-
-def parse2 (input : String) : InstrQueue :=
+def parse (input : String) : InstrQueue :=
   input.splitOn "\n" |>.filterMap parseInstr
 
 def part1 (instrMap : InstrMap) : String :=
@@ -128,9 +125,10 @@ def part2 (instrQueue : InstrQueue) : String :=
 end Day07
 
 def main : IO Unit := do
-  IO.println s!"{Day07.part1 (Day07.parse input)}"
-  IO.println s!"{Day07.part2 (Day07.parse2 input)}"
+  let instrs := Day07.parse input
+  IO.println s!"{Day07.part1 (Std.HashMap.ofList instrs)}"
+  IO.println s!"{Day07.part2 instrs}"
 
-#guard Day07.part1 (Day07.parse input_sample) == "10185,13797"
-#guard Day07.part1 (Day07.parse input) == "10475,11012"
-#guard Day07.part2 (Day07.parse2 input) == "14327,13754"
+#guard Day07.part1 (Std.HashMap.ofList (Day07.parse input_sample)) == "10185,13797"
+#guard Day07.part1 (Std.HashMap.ofList (Day07.parse input)) == "10475,11012"
+#guard Day07.part2 (Day07.parse input) == "14327,13754"
