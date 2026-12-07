@@ -33,23 +33,10 @@ inductive Instr where
 | at (p : Point)
 | from (p : Point) (i : String)
 | between (i i' : String)
-deriving Repr, Inhabited, BEq, Hashable
+deriving Repr, Inhabited
 
 abbrev InstrMap : Type := Std.HashMap String Instr
 abbrev InstrQueue : Type := List (String × Instr)
-abbrev Map : Type := Std.HashMap String Point
-
-def containsTarget (i : Instr) (target : String) : Bool :=
-  match i with
-  | .at _ => false
-  | .from _ i => i == target
-  | .between i i' => i == target || i' == target
-
-def getNeighbors (i : Instr) : List String :=
-  match i with
-  | .at _ => []
-  | .from _ i => [i]
-  | .between i i' => [i, i']
 
 partial def doInstr (i : Instr) (instrMap : InstrMap) : Option Point := do
   match i with
@@ -85,36 +72,6 @@ def parse (input : String) : InstrMap :=
 
 def parse2 (input : String) : InstrQueue :=
   input.splitOn "\n" |>.filterMap parseInstr
-
-abbrev InstrSet : Type := Std.HashSet (String × Instr)
-
-partial def buildCommunity (queue : List String)
-                           (instrQueue : InstrQueue)
-                           (res : InstrSet)
-                           (seen : Std.HashSet String) : InstrSet :=
-  match queue with
-  | [] => res
-  | target :: rest =>
-    -- Get all instructions which are at all related to the target that we haven't seen before.
-    let relevant := instrQueue.filter λ (name, instr) => name == target || containsTarget instr target
-    let nRelevant := relevant.filter (!res.contains ·)
-    let nRes := res.insertMany nRelevant
-
-    let nTargets := nRelevant.map (·.1)
-
-    let seen' := seen.insertMany nTargets
-
-    -- Now we've added all the instructions related to target, but we also need
-    -- to add all the instructions related to the neighbors.
-    let allNeighbors := nRelevant.map (λ (name, instr) => (name, getNeighbors instr))
-    let neighborTargets := allNeighbors.map (·.2) |>.flatten |>.filter (!seen'.contains ·)
-    -- nTargets is the list of names in the instruction for which we haven't yet
-    -- searched. These are the neighbors.
-
-    let allNewTargets := nTargets ++ neighborTargets
-    let seen'' := seen'.insertMany allNewTargets
-
-    buildCommunity (rest ++ allNewTargets) instrQueue nRes seen''
 
 def part1 (instrMap : InstrMap) : String :=
   match doInstr instrMap["SHOVEL"]! instrMap with
@@ -152,26 +109,20 @@ def eliminate (equation : Equation) (solvedTerm : String) (solvedEquation : Equa
       const := equation.const - solvedEquation.const.scale coefficient
     }
 
-def solve (equations : List Equation) (solved : Solved) : Solved :=
-  match equations with
-  | [] => solved
-  | eq :: rest =>
-    let solvedTerms := eq.terms.toList.filter (·.1 ∈ solved)
-    let equation' := solvedTerms.foldl (λ acc (st, _) => eliminate acc st solved[st]!) eq
-    if equation'.terms.isEmpty then
-      solve rest solved
-    else
-      let (toSolve, coefficient) := equation'.terms.toList.head!
-      let terms' := equation'.terms.map (λ _ c => c * (1 / coefficient))
-      let const' := equation'.const.scale (1 / coefficient)
-      let equation'' := Equation.mk terms' const'
-      let solved' := solved.map (λ _ seq => eliminate seq toSolve equation'')
-      solve rest (solved'.insert toSolve equation'')
+def solve (equations : List Equation) : Solved :=
+  equations.foldl (λ solved eq =>
+    let eq' := solved.fold eliminate eq
+    match eq'.terms.toList with
+    | [] => solved
+    | (toSolve, coefficient) :: _ =>
+     let solvedEq :=
+       { terms := eq'.terms.map (λ _ c => c / coefficient), const := eq'.const.scale (1 / coefficient) }
+     (solved.map λ _ other => eliminate other toSolve solvedEq).insert toSolve solvedEq
+   ) {}
 
 def part2 (instrQueue : InstrQueue) : String :=
-  let community := buildCommunity ["X"] instrQueue {} {"X"}
-  let equations := buildEquations community.toList
-  let res := solve equations {}
+  let equations := buildEquations instrQueue
+  let res := solve equations
   toString res["X"]!.const
 
 end Day07
