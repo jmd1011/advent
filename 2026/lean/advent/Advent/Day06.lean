@@ -8,7 +8,6 @@ def input := include_str "../../../input/day06"
 namespace Day06
 
 abbrev Graph : Type := Std.HashMap Nat (Std.HashSet Nat)
-abbrev Line : Type := Nat × (List Nat)
 
 def parse (input : String) : Graph :=
   let lines := input.splitOn "\n" |>.map (·.trimAscii.toString)|>.map (λ line =>
@@ -98,110 +97,83 @@ def part1 (graph : Graph) : Nat :=
   let test' := res.toList.filter (!corners.contains ·)
   test'.head!
 
-def getClosestCorner (Δcorners : List (Nat × Nat)) : Nat × Nat :=
-  let Δcorner := Δcorners.head!
-  let rest := Δcorners.tail
-  let closest := rest.foldl (λ acc Δcorner' => if Δcorner'.2 < acc.2 then Δcorner' else acc) Δcorner
-  closest
+def sortCorners (Δcorners : List (Nat × Nat)) : List (Nat × Nat) :=
+  Δcorners.mergeSort λ (_, Δ1) (_, Δ2) => Δ1 ≤ Δ2
+
+def calcΔ (Δ1 Δ2 N : Nat) := (Δ1 + Δ2 - N) / 2
+
+def calculateCoord (origin adj1 adj2 : (Nat × Nat)) (graph : Graph) (light N : Nat) : (Nat × Nat) :=
+  let Δorigin := find origin.1 graph {light} [(light, 0)]
+
+  -- determine "x" distance (how far from origin<->adj1, so adj1 is top left)
+  let Δadj1 := find adj1.1 graph {light} [(light, 0)]
+  let Δx := calcΔ Δorigin Δadj1 N
+
+  -- determine "y" distance (how far from origin<->adj2, so adj2 is bottom right)
+  let Δadj2 := find adj2.1 graph {light} [(light, 0)]
+  let Δy := calcΔ Δorigin Δadj2 N
+
+  (Δx, Δy)
+
+def fixAxis (l1 l2 : Int × Int) : (Int × Int) → (Int × Int) :=
+  let (x1, _) := l1
+  let (x2, _) := l2
+
+  if Int.natAbs x1 == Int.natAbs x2 then
+    λ (x, y) => (x, y)
+  else
+    λ (x, y) => (y, x)
+
+def fix' (n n' : Int) : Int -> Int :=
+  if Int.sign n == Int.sign n' then λ x => x else λ x => -x
+
+def fixMagnitude (l1 l2 : Int × Int) : (Int × Int) -> (Int × Int) :=
+  let (x1, y1) := l1
+  let (x2, y2) := l2
+
+  let xFixer := fix' x1 x2
+  let yFixer := fix' y1 y2
+
+  λ (x, y) => (xFixer x, yFixer y)
 
 def part2 (graph : Graph) : String :=
-  -- The light with ID 1 goes at coordinates 47,30.
-  -- The light with ID 2 goes at coordinates 29,59.
-  -- The light with ID 3 goes at coordinates 56,35.
-
-  -- Find all 4 corners and the middle. Calculate the distance from 1, 2, 3 to
-  -- each corner. Figure out which corners are opposite from each other (not in
-  -- `seen` in part1, or biggest difference between the distances to corners).
-  -- 2 is 22,29 (51) from 1. 2 is 27,24 (51) from 3. That's annoying.
-  -- 2 is closest to the top left corner (of the three points).
-  -- Find the corner that 2 is the closest to and that is the top left.
-
-  -- 1 is 51 from 2. 1 is 11,5 (6) from 3. That's better.
-  -- 3 is closest to the top right corner (of the three points).
-  -- Find the corner that 3 is the closest to and that is the top right.
-
-  -- Set top left corner to (0,0) and top right corner to (0,N-1). Should be
-  -- able to then determine 2's coordinates by calculating distance from both.
-  -- Then just shift everything accordingly?
-
-  -- May need this:
-  -- Find 2026 from the top left corner and the top right corner. It'll give
-  -- flat distances N and N' but we can triangulate that because it's a 2D space
-  -- (I think). For example, in the original example, 1 is 4 from 2 but 1 from
-  -- 4. We know that the middle is 2 from both of them, so if it gets equally
-  -- farther from the middle, it must be straight down from the middle. If it
-  -- gets closer to only one of them, it must have moved diagonally towards that
-  -- corner (13->9 in the 5x5). If it gets farther from both but not equally,
-  -- it must be diagonally away from whichever one has the larger Δ
-  -- (13->17 away from 5 would be Δ+2 but would be Δ0 from 1).
-  -- Actually maybe I need to work out the Δ from points 2 and 3 instead of from
-  -- the corners because I don't know the coords of the corners... I suppose I
-  -- can triangulate the corners just like I can triangulate 2026?
-
-  -- Find top left corner from 2. Find top right corner from 3.
-
   let corners := getCorners graph
   let Δ2s : Std.HashMap Nat Nat :=
     corners.foldl (λ acc corner => acc.insert corner (find corner graph {2} [(2, 0)])) {}
 
-  let Δ3s : Std.HashMap Nat Nat :=
-    corners.foldl (λ acc corner => acc.insert corner (find corner graph {3} [(3, 0)])) {}
-
   let N := graph.size.sqrt - 1
 
-  dbg_trace s!"Δ2 = {Δ2s.toList}"
-  dbg_trace s!"Δ3 = {Δ3s.toList}"
+  let sortedCorners := sortCorners Δ2s.toList
 
-  -- top left is closest to 2, top right is closest to 3
-  let (topLeft, Δ2_topLeft) := getClosestCorner Δ2s.toList
-  let (topRight, _Δ3) := getClosestCorner Δ3s.toList
+  let (origin, adj1, adj2) := (match sortedCorners with
+    | [origin, adj1, adj2, _] => some (origin, adj1, adj2)
+    | _ => none).get!
 
-  let Δ2_topRight := find topRight graph {2} [(2, 0)]
+  let coords1 := calculateCoord origin adj1 adj2 graph 1 N
+  let coords2 := calculateCoord origin adj1 adj2 graph 2 N
 
-  let Δ1 := Δ2_topLeft
-  let Δ2 := Δ2_topRight
+  let true1 := (47, 30)
+  let true2 := (29, 59)
 
-  dbg_trace s!"topLeft: {topLeft}, 2 -> {topLeft} = {Δ1}"
-  dbg_trace s!"topRight: {topRight}, 2 -> {topRight} = {Δ2}"
+  let Δtrue := ((true1.1 : Int) - true2.1, (true1.2 : Int) - true2.2)
+  let Δ1_2 := ((coords1.1 : Int) - coords2.1, (coords1.2 : Int) - coords2.2)
 
-  let test := (Δ1 + Δ2 - N)
-  dbg_trace s!"test = {test}"
+  let fixAxes := fixAxis Δtrue Δ1_2
+  let fixedAxisΔ := fixAxes Δ1_2
+  let fixMag := fixMagnitude Δtrue fixedAxisΔ
 
-  let Δy := (Δ1 + Δ2 - N) / 2
-  dbg_trace s!"Δy = {Δy}"
+  let fix := λ (x, y) => fixMag (fixAxes (x, y))
+  let fixed2 := fix coords2
+  let shift := ((true2.1 : Int) - fixed2.1, (true2.2 : Int) - fixed2.2)
 
-  let _coord1 := (47, 30)
-  let coord2 := (29, 59)
-  let coord3 := (56, 35)
+  let toReal := λ light =>
+    let light' := fix light
+    (light'.1 + shift.1, light'.2 + shift.2)
 
-  let topLeftCoord := (coord2.1 - (Δ1 - Δy), coord2.2 + Δy)
-  let topRightCoord := (coord2.1 + (Δ2 - Δy), coord2.2 + Δy)
-
-  dbg_trace s!"N: {N}, TL: {topLeftCoord}, TR: {topRightCoord}"
-
-  -- let Δ7_1 := find 1 graph {7} [(7, 0)]
-  -- let Δ7_5 := find 5 graph {7} [(7, 0)]
-  -- dbg_trace s!"Δ1_2 = {Δ7_1}"
-  -- dbg_trace s!"Δ1_4 = {Δ7_5}"
-
-  -- let Δ7_1_away_from_1 := Δsteps graph {1} [(1, Δ7_1)]
-  -- let Δ7_5_away_from_5 := Δsteps graph {5} [(5, Δ7_5)]
-
-  -- dbg_trace s!"{Δ7_1} from 1: {Δ7_1_away_from_1.toList}"
-  -- dbg_trace s!"{Δ7_5} from 5: {Δ7_5_away_from_5.toList}"
-
-  -- let only_1 := Δ7_1_away_from_1 ∩ Δ7_5_away_from_5
-
-  -- dbg_trace s!"only_1: {only_1.toList}"
-
-  s!"{Δ2_topLeft}"
-
-    -- Find 2026 from 2 and 3.
+  let coords2026 := calculateCoord origin adj1 adj2 graph 2026 N
+  toString (toReal coords2026)
 
 end Day06
-
--- #eval Day06.parse input_sample
--- #eval Day06.getCorners (Day06.parse input_sample)
 
 #eval Day06.part1 (Day06.parse input_sample)
 #eval Day06.part1 (Day06.parse input_sample2)
@@ -212,3 +184,4 @@ end Day06
 #guard Day06.part1 (Day06.parse input) == 1360
 
 #eval Day06.part2 (Day06.parse input)
+#guard Day06.part2 (Day06.parse input) == "(46, 37)"
