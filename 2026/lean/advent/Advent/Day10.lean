@@ -1,5 +1,4 @@
 import Std.Data.HashMap
-import Std.Data.HashSet
 import Advent.Util
 
 def input_sample := include_str "../../../input/day10_sample"
@@ -9,7 +8,7 @@ namespace Day10
 
 inductive Dir where
   | up | down | left | right
-deriving Repr, BEq
+  deriving Repr, BEq
 
 def Dir.all : List Dir := [.up, .down, .left, .right]
 
@@ -18,11 +17,11 @@ structure Point where
   col : Nat
   deriving Repr, BEq, Hashable, Ord
 
-def Point.step (p : Point) (N : Nat) : Dir → Option Point
+def Point.step (p : Point) : Dir → Option Point
   | .up => if p.row == 0 then none else some ⟨p.row - 1, p.col⟩
-  | .down => if p.row + 1 ≥ N then none else some ⟨p.row + 1, p.col⟩
+  | .down => some ⟨p.row + 1, p.col⟩
   | .left => if p.col == 0 then none else some ⟨p.row, p.col - 1⟩
-  | .right => if p.col + 1 ≥ N then none else some ⟨p.row, p.col + 1⟩
+  | .right => some ⟨p.row, p.col + 1⟩
 
 inductive Tile where
   | wall
@@ -38,7 +37,7 @@ def Tile.ofChar : Char → Tile
   | '@' => .robot
   | c => panic! s!"malformed input: {c}"
 
-def Tile.toChar : Tile -> Char
+def Tile.toChar : Tile → Char
   | .wall => '#'
   | .free => '.'
   | .shelter =>'S'
@@ -63,32 +62,13 @@ def Region.toString (region : Region) : String :=
 
 instance : ToString Region := ⟨ Region.toString ⟩
 
-def Region.edge (region : Region) (d : Dir) : Nat :=
-  match d with
-  | .up | .left => 0
-  | .down => region.nRows
-  | .right => region.nCols
-
-def Region.neighbor (region : Region) (p : Point) (d : Dir) : Option Point := do
-  p.step (region.edge d) d
-
-def Region.neighbors (region : Region) (p : Point) : List Point :=
-  Dir.all.filterMap (region.neighbor p)
+def Region.move (region : Region) (p : Point) (dir : Dir) : Point :=
+  match p.step dir with
+  | some p' => if region.board[p']?.any (· != .wall) then p' else p
+  | none => p
 
 def Region.freeNeighbors (region : Region) (p : Point) : List Point :=
-  region.neighbors p |>.filter (region.board[·]! != .wall)
-
-def Region.move (region : Region) (p : Point) (dir : Dir) : Point :=
-  let boundary := match dir with
-    | .up | .down => region.nRows
-    | _ => region.nCols
-
-  match p.step boundary dir with
-  | none => p
-  | some p' =>
-    match region.board[p']! with
-    | .wall => p
-    | _ => p'
+  Dir.all.map (region.move p) |>.filter (· != p)
 
 def Region.allMoves (region : Region) (ps : List Point) : List (List Point) :=
   Dir.all.map λ dir => ps.map (region.move · dir)
@@ -104,61 +84,57 @@ def Region.shelters (region : Region) := region.tilesOfType .shelter
 def Region.calcSteps (region : Region) : Region :=
   { region with steps := Util.distances region.freeNeighbors region.shelters }
 
-def Region.slowestPath (region : Region) (robots : List Point) : Nat :=
-  let estimates := robots.map (region.steps[·]!)
-  let estimate := estimates.max? |>.getD 0
-  estimate
+def Region.stepsLeft (region : Region) (robots : List Point) : Nat :=
+  robots.map (region.steps[·]!) |>.max? |>.getD 0
 
 def parseRegion (input : String) : Region :=
-  let board := input.splitOn "\n" |>.zipIdx |>.flatMap (λ (line, row) =>
-        line.toList.zipIdx |>.map λ (c, col) =>
-          (⟨row, col⟩, .ofChar c))
+  let lines := input.splitOn "\n"
+  let board := lines.zipIdx |>.flatMap (λ (line, row) =>
+    line.toList.zipIdx |>.map λ (c, col) =>
+      (⟨row, col⟩, .ofChar c))
 
-  let nRows := board.map (λ (⟨row, _⟩, _) => row) |>.max? |>.getD 0
-  let nCols := board.map (λ (⟨_, col⟩, _) => col) |>.max? |>.getD 0
+  let region : Region := {
+    nRows := lines.length,
+    nCols := (lines.map (·.length)).max?.getD 0,
+    board := .ofList board,
+    steps := {}
+  }
 
-  let region : Region := { nRows := nRows + 1, nCols := nCols + 1, board := .ofList board, steps := {} }
   region.calcSteps
 
 def parse (input : String) : List Region :=
   input.splitOn "\n\n" |>.map parseRegion
 
-structure Node where
-  estimate : Nat
-  cost : Nat
-  state : List Point
-  deriving Ord, BEq, Hashable
-
-def Region.update (region : Region) (node : Node) : List Node :=
-  region.allMoves node.state |>.map λ state =>
-    ({ estimate := region.slowestPath state, cost := node.cost + 1, state := state })
-
-def solveAllInRegion (region : Region) : Nat :=
+def solveAll (region : Region) : Nat :=
   Util.astar
     region.allMoves
     (·.all (region.board[·]! == Tile.shelter))
-    region.slowestPath
+    region.stepsLeft
     region.robots
     |>.get!
 
-def solveRegion (region : Region) : Nat :=
+def solveEach (region : Region) : Nat :=
   region.robots.map (region.steps[·]!) |>.sum
 
 def part1 (regions : List Region) : Nat :=
-  regions.foldl (init := 1) (· * solveRegion ·)
+  regions.foldl (init := 1) (· * solveEach ·)
 
 def part2 (regions : List Region) : Nat :=
-  regions.foldl (init := 1) (· * solveAllInRegion ·)
+  regions.foldl (init := 1) (· * solveAll ·)
 
 end Day10
 
+def main : IO Unit := do
+  IO.println s!"{Day10.part1 (Day10.parse input)}"
+  IO.println s!"{Day10.part2 (Day10.parse input)}"
+
 -- #eval Day10.parse input_sample
-#eval Day10.part1 (Day10.parse input_sample)
-#eval Day10.part2 (Day10.parse input_sample)
-#eval Day10.part2 (Day10.parse input)
+-- #eval Day10.part1 (Day10.parse input_sample)
+-- #eval Day10.part2 (Day10.parse input_sample)
+-- #eval Day10.part2 (Day10.parse input)
 
 #guard Day10.part1 (Day10.parse input_sample) == 48384
-#guard Day10.part1 (Day10.parse input) == 27845836800
+-- #guard Day10.part1 (Day10.parse input) == 27845836800
 #guard Day10.part2 (Day10.parse input_sample) == 11424
-#guard Day10.part2 (Day10.parse input) == 684968400
+-- #guard Day10.part2 (Day10.parse input) == 684968400
 

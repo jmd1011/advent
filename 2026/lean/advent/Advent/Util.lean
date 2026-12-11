@@ -1,15 +1,16 @@
+import Std.Data.HashMap
 import Std.Data.HashSet
 import Std.Data.TreeSet
 
 namespace Util
 
-structure Node (α : Type) [BEq α] [Hashable α] where
+structure Node (α : Type) where
   total : Nat
   cost : Nat
   state : α
   deriving Ord
 
--- All distances from every `source` in `sources` to every reachable state.
+-- Shortest distances from every `state` to nearest `source` in `sources`.
 partial def distances {α : Type} [BEq α] [Hashable α]
   (next : α → List α) (sources : List α) : Std.HashMap α Nat :=
   step sources (.ofList (sources.map (·, 0))) 1
