@@ -6,8 +6,11 @@ namespace Day11
 structure Interval where
   min : Option Int
   max : Option Int
-  count : Int -- FIXME: Technically this should be a Nat...but oh well.
+  count : Nat
   deriving Repr
+
+def Interval.contains (interval : Interval) (i : Int) : Bool :=
+  interval.min.all (· ≤ i) && interval.max.all (· ≥ i)
 
 def Interval.split (i : Interval) (y : Int) : Option Interval × Option Interval :=
   let below :=
@@ -20,32 +23,37 @@ def Interval.split (i : Interval) (y : Int) : Option Interval × Option Interval
     else none
   (below, above)
 
-abbrev Step := Int × Int
+structure Step where
+  -- Start of this step.
+  pos : Int
+  -- How many overlaps there are here.
+  step : Int
+  deriving Repr
 
 def Interval.steps (interval : Interval) : List Step :=
   let count : Int := interval.count
   [
-    interval.min.map λ min => (min, count),
-    interval.max.map λ max => (max + 1, -count)
+    interval.min.map λ min => ⟨min, count⟩,
+    interval.max.map λ max => ⟨max + 1, -count⟩
   ].reduceOption
 
 def merge (intervals : List Interval) : List Interval :=
-  let startingCount : Int := intervals.filterMap (λ i => if i.min.isNone then some i.count else none) |>.sum
-  let steps := intervals.flatMap (·.steps) |>.mergeSort (·.1 ≤ ·.1)
+  let startingCount : Int := intervals.filter (·.min.isNone) |>.map (·.count) |>.sum
+  let steps := intervals.flatMap (·.steps) |>.mergeSort (·.pos ≤ ·.pos)
 
   let (lastPos, lastCount, intervals) := steps.foldl (init := (none, startingCount, []))
-    λ (curStart, curCount, acc) (pos, count) =>
-      if curStart == pos || curCount ≤ 0 then
+    λ (curStart, curCount, acc) ⟨pos, count⟩ =>
+      if curStart == some pos || curCount ≤ 0 then
         (pos, curCount + count, acc)
       else
         -- Hit the point where we need to generate an interval. It has
         -- min := curStart, max := pos - 1, count := curCount. Then continue to
         -- fold with curStart := pos, count := curCount + count
         let interval :=
-          { min := curStart, max := some (pos - 1), count := curCount }
+          { min := curStart, max := some (pos - 1), count := curCount.toNat }
         (pos, curCount + count, interval :: acc)
 
-  let intervals := if lastCount > 0 then ({ min := lastPos, max := none, count := lastCount } :: intervals) else intervals
+  let intervals := if lastCount > 0 then ({ min := lastPos, max := none, count := lastCount.toNat } :: intervals) else intervals
   intervals.reverse
 
 inductive Comparator where
@@ -53,12 +61,9 @@ inductive Comparator where
   | lt (x : Int)
   deriving Inhabited, Repr
 
-def Comparator.x : Comparator → Int
-  | .gt x | .lt x => x
-
 def Comparator.eval : Comparator → Int → Bool
-  | .gt x => λ acc => acc > x
-  | .lt x => λ acc => acc < x
+  | .gt x, acc => acc > x
+  | .lt x, acc => acc < x
 
 inductive Instr where
   | plus (x : Int)
@@ -67,9 +72,9 @@ inductive Instr where
   deriving Inhabited, Repr
 
 def Instr.eval : Instr → Int → Int
-  | .plus x => λ acc => acc + x
-  | .minus x => λ acc => x - acc
-  | .cond i' comp => λ acc => if comp.eval acc then i'.eval acc else acc
+  | .plus x, acc => acc + x
+  | .minus x, acc => x - acc
+  | .cond i' comp, acc => if comp.eval acc then i'.eval acc else acc
 
 def Instr.evalInterval (i : Instr) (intervals : List Interval) : List Interval :=
   intervals.flatMap λ interval =>
@@ -110,17 +115,17 @@ def Instr.ofString (input : String) : Instr :=
   match input.splitOn " " with
   | "acc" :: "+" :: x :: rest => parseOptionalCond (.plus x.toInt!) rest
   | x :: "-" :: "acc" :: rest => parseOptionalCond (.minus x.toInt!) rest
-  | s => panic s!"malformed input: {s}"
+  | s => panic! s!"malformed input: {s}"
 
 def parse (input : String) : List Instr :=
-  input.splitOn "\n" |>.map λ line => .ofString (line.drop 6 |>.toString)
+  input.splitOn "\n" |>.map λ line => .ofString (line.drop "acc = ".length |>.toString)
 
 def part1 (instrs : List Instr) : Int :=
   instrs.foldl (init := 2026) λ acc i => i.eval acc
 
 def part2 (instrs : List Instr) : Int :=
   let intervals := instrs.foldl (init := [⟨none, none, 1⟩]) λ intervals i => merge (i.evalInterval intervals)
-  match intervals.find? λ interval => interval.min.all (· ≤ 2026) && interval.max.all (· ≥ 2026) with
+  match intervals.find? (Interval.contains · 2026) with
   | none => 0
   | some interval => interval.count
 
